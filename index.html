@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Тайный Санта 6.1</title>
+<style>
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 0%, #1b2a4a 0%, #0a0f1e 70%);
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #fff;
+}
+
+h1 {
+  text-align: center;
+  font-size: 42px;
+  margin: 24px 0 8px;
+  background: linear-gradient(90deg, #ef5350, #ffd54f, #4caf50);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+p.hint {
+  text-align: center;
+  color: #9fb3d0;
+  margin: 0 0 12px;
+}
+
+/* Кнопка «Твоё имя» */
+#yourName {
+  display: block;
+  margin: 0 auto 12px;
+  padding: 8px 14px;
+  font-family: inherit;
+  font-size: 16px;
+  color: #fff;
+  background: rgba(255,255,255,.1);
+  border: 2px solid #43a047;
+  border-radius: 12px;
+  width: min(320px, 80%);
+  text-align: center;
+}
+
+/* Кнопка прокрут (нижняя часть экрана, по центру) */
+#scrollBtn {
+  position: fixed;
+  bottom: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  padding: 10px 18px;
+  font-family: inherit;
+  font-size: 18px;
+  color: #fff;
+  background: linear-gradient(145deg, #ef5350, #b71c1c);
+  border: 3px solid #43a047;
+  border-radius: 12px;
+  cursor: pointer;
+  box-shadow: 0 0 20px rgba(0,0,0,.7);
+}
+
+/* Снег */
+.snow {
+  position: fixed;
+  top: -5vh;
+  color: #fff;
+  opacity: 0.7;
+  pointer-events: none;
+  z-index: 1;
+  animation-name: fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes fall {
+  to { transform: translateY(115vh); }
+}
+
+/* Результат (одно имя по центру экрана) */
+#popupCenter {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+  z-index: 100;
+  text-align: center;
+  padding: 28px 48px;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #ef5350, #b71c1c);
+  border: 4px solid #43a047;
+  box-shadow: 0 0 40px rgba(0,0,0,.7);
+}
+#popupCenter.show { opacity: 1; }
+#popupCenter .gift { font-size: 46px; }
+#popupCenter .name {
+  display: block;
+  font-size: 44px;
+  font-weight: bold;
+  color: #ffd54f;
+  margin-top: 8px;
+  text-shadow: 0 1px 3px rgba(0,0,0,.6);
+}
+
+/* Мобильные экраны */
+@media (max-width: 600px) {
+  #popupCenter { padding: 16px 24px; }
+  #popupCenter .gift { font-size: 36px; }
+  #popupCenter .name { font-size: 32px; }
+  #scrollBtn { bottom: 8%; left: 50%; transform: translateX(-50%); padding: 12px 20px; font-size: 18px; }
+  #wheelStage { width: min(90vw, 420px); height: auto; }
+  #wheelCanvas { width: min(90vw, 420px); height: auto; max-width: none; }
+}
+
+/* Контейнер колеса */
+#wheelWrap {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 50;
+}
+#wheelStage {
+  transition: transform 1.5s ease;
+  width: min(90vw, 440px);
+  height: auto;
+  margin: 0 auto;
+}
+#wheelCanvas {
+  display: block;
+  width: min(90vw, 440px);
+  height: auto;
+}
+</style>
+</head>
+<body>
+<h1>🎄 Тайный Санта</h1>
+<p class="hint">Сначала введите своё имя, затем крутите колесо мыши — появится имя</p>
+<input type="text" id="yourName" placeholder="Твоё имя" class="yourNameInput">
+<button id="scrollBtn">🖱 Прокрутить</button>
+
+<div id="popupCenter">
+  <div class="gift">🎁</div>
+  <span class="name" id="resultName"></span>
+</div>
+
+<div id="wheelWrap">
+  <div id="wheelStage">
+    <canvas id="wheelCanvas" width="440" height="440"></canvas>
+  </div>
+</div>
+
+<script>
+(function () {
+  // Имена (послать мне — подставлю сюда)
+  var allNames = ['Максим Петухов', 'Рогов Денис', 'Степан Константинов', 'Смирнова Кристина',
+                   'Иван Сударев', 'Егоркина Вера', 'Крымец Марк', 'Чистяков Михаил',
+                   'Кудрин Роман', 'Даниленко София', 'Иванченко Никита', 'Кирилл Янушонис',
+                   'Висков Тимофей', 'Орлов Никола', 'Баштовенко Степан', 'Журавлев Владислав',
+                   'Журавлев Ярослав', 'Петухов Максим', 'Черкашин Артур', 'Степан Савинцев',
+                   'Литвинов Максим', 'Колеганова Александра', 'Моисеева Полина', 'Лысых Даниил',
+                   'Старостин Марк', 'Леханов Мирон', 'Антонина Родителева', 'Дмитрий Фомин'];
+
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  // Имена, которые ещё в колесе (не потребованы)
+  var available = shuffle(allNames.slice());
+
+  function yourNameValue() {
+    var input = document.getElementById('yourName');
+    var v = (input && input.value ? input.value : '').trim();
+    // имя должно существовать в списке
+    if (allNames.indexOf(v) === -1) { return ''; }
+    return v;
+  }
+
+  var resultEl = document.getElementById('resultName');
+  var resultPopup = document.getElementById('popupCenter');
+  var wheelStageEl = document.getElementById('wheelStage');
+  var wheelCanvasEl = document.getElementById('wheelCanvas');
+
+  function showResult(name) {
+    if (resultEl) { resultEl.textContent = name; }
+    if (resultPopup) { resultPopup.classList.add('show'); }
+  }
+
+  function segmentColor(i) {
+    var colors = ['#ef5350', '#b71c1c', '#ffd54f', '#4caf50', '#8e0000', '#c62828', '#66bb6a', '#ffb74d'];
+    return colors[i % colors.length];
+  }
+
+  function drawWheel() {
+    var canvas = wheelCanvasEl;
+    var ctx = canvas.getContext('2d');
+    var n = available.length;
+    ctx.clearRect(0, 0, 440, 440);
+    if (n === 0) return;
+
+    var C = 220;
+    var R = 205;
+    var segAngle = 360 / n;
+
+    for (var i = 0; i < n; i++) {
+      var start = rot + i * segAngle - 90;
+      var end = start + segAngle;
+
+      ctx.beginPath();
+      ctx.moveTo(C, C);
+      ctx.arc(C, C, R, start * Math.PI / 180, end * Math.PI / 180);
+      ctx.closePath();
+      ctx.fillStyle = segmentColor(i);
+      ctx.fill();
+
+      // подпись в середине сегмента (внутри колеса)
+      var mid = start + segAngle / 2;
+      var rad = mid * Math.PI / 180;
+      var LR = R * 0.72;
+      var lx = C + LR * Math.cos(rad);
+      var ly = C + LR * Math.sin(rad);
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(rad);
+      ctx.fillStyle = '#fff';
+      ctx.font = '14px Georgia';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(available[i], 0, -10);
+      ctx.restore();
+    }
+  }
+
+  var lastWheel = 0;
+  var DEBOUNCE = 400;
+  var done = false;
+  var rot = 0;
+
+  function dropNext() {
+    var now = Date.now();
+    if (now - lastWheel < DEBOUNCE) { return; }
+    lastWheel = now;
+    if (done || available.length === 0) { return; }
+    if (yourNameValue() === '') { return; }
+
+    // выбираем случайный сегмент
+    var n = available.length;
+    var j = Math.floor(Math.random() * n);
+    var name = available[j];
+
+    // целевая вращаемся так, чтобы сегмент j был сверху (0deg)
+    var segAngle = 360 / n;
+    var mid0 = j * segAngle - 90 + segAngle / 2;
+    var targetRot = ((-90 - mid0) % 360 + 360) % 360;
+
+    rot = targetRot;
+    var stage = wheelStageEl;
+    stage.style.transition = 'transform 1.5s ease';
+    stage.style.transform = 'rotate(' + rot + 'deg)';
+
+    // после анимации обрабатываем результат
+    setTimeout(function () {
+      // Любое имя считается результатом (даже если это твоё)
+      done = true;
+      showResult(name);
+      available.splice(j, 1);
+      rot = 0;
+      var st = wheelStageEl;
+      st.style.transition = 'none';
+      st.style.transform = 'rotate(0deg)';
+      drawWheel();
+    }, 1500);
+  }
+
+  window.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    dropNext();
+  }, { passive: false });
+
+  document.getElementById('scrollBtn').addEventListener('click', dropNext);
+
+  // Клик по колесу тоже запускает спин
+  wheelStageEl.addEventListener('click', dropNext);
+
+  // Первичный рисунок колеса
+  drawWheel();
+
+  // Снег
+  for (var i = 0; i < 40; i++) {
+    var s = document.createElement('div');
+    s.className = 'snow';
+    s.textContent = '❄';
+    s.style.left = (Math.random() * 100) + '%';
+    s.style.fontSize = (6 + Math.random() * 10) + 'px';
+    s.style.opacity = (0.5 + Math.random() * 0.5).toFixed(2);
+    s.style.animationDuration = (4 + Math.random() * 5) + 's';
+    s.style.animationDelay = (Math.random() * 5) + 's';
+    document.body.appendChild(s);
+  }
+})();
+</script>
+</body>
+</html>
